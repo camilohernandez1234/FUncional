@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema de Gestión de Productos (Funcional JS)</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f4f4; margin: 0; padding: 20px; }
+    .contenedor { max-width: 900px; margin: auto; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 0 8px rgba(0,0,0,.1); }
+    h1 { margin-top: 0; font-size: 22px; color: #333; text-align: center; }
+    p.desc { color:#555; text-align:center; margin-top: 6px; }
+
+    .fila { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; align-items: end; }
+    .campo { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 14px; color: #333; }
+    input[type="number"], input[type="text"] {
+      padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; min-width: 160px;
+    }
+    .botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button {
+      background: #007bff; color: #fff; border: none; padding: 9px 12px; border-radius: 6px; cursor: pointer;
+    }
+    button:hover { background: #0069d9; }
+    button.sec { background: #6c757d; }
+    button.sec:hover { background: #5a6268; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+    th { background: #f0f0f0; }
+    .salida { margin-top: 16px; background: #f7f7f7; border: 1px solid #ddd; padding: 10px; border-radius: 6px; white-space: pre-wrap; }
+    .nota { font-size: 13px; color:#666; margin-top:8px; }
+  </style>
+</head>
+<body>
+  <div class="contenedor">
+    <h1>Sistema de Gestión de Productos — Programación Funcional (JavaScript)</h1>
+    <p class="desc">Filtrar por precio, aplicar descuentos, calcular totales, buscar por nombre y componer funciones sin mutar el arreglo original.</p>
+
+    <!-- Parámetros -->
+    <div class="fila">
+      <div class="campo">
+        <label for="precioMin">Precio mínimo (filtrar >)</label>
+        <input id="precioMin" type="number" min="0" step="0.01" value="50" />
+      </div>
+      <div class="campo">
+        <label for="descuento">Descuento (%)</label>
+        <input id="descuento" type="number" min="0" max="100" step="1" value="10" />
+      </div>
+      <div class="campo" style="flex:1 1 240px;">
+        <label for="prefijo">Prefijo para nombres</label>
+        <input id="prefijo" type="text" placeholder="OFERTA: " value="OFERTA: " />
+      </div>
+      <div class="campo" style="flex:1 1 240px;">
+        <label for="busqueda">Buscar por nombre</label>
+        <input id="busqueda" type="text" placeholder="Ej: Mouse" />
+      </div>
+    </div>
+
+    <!-- Botones -->
+    <div class="botones">
+      <button id="btnMostrar">Mostrar productos</button>
+      <button id="btnFiltrar">Filtrar por precio</button>
+      <button id="btnDescuento">Aplicar descuento</button>
+      <button id="btnTotal">Calcular total</button>
+      <button id="btnProcesar">Procesar (filtrar + descuento + total)</button>
+      <button id="btnBuscar">Buscar por nombre</button>
+      <button class="sec" id="btnPrefijo">Agregar prefijo a nombres</button>
+      <button class="sec" id="btnReset">Restablecer tabla</button>
+    </div>
+
+    <!-- Tabla -->
+    <table>
+      <thead>
+        <tr>
+          <th>Nombre</th>
+          <th>Precio</th>
+          <th>Cantidad</th>
+          <th>Subtotal</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+
+    <!-- Salida -->
+    <div class="salida" id="salida">Aquí verás los resultados...</div>
+    
+  </div>
+
+  <script>
+    const productos = [
+      { nombre: "Laptop",  precio: 1000.0, cantidad: 5  },
+      { nombre: "Mouse",   precio: 25.0,   cantidad: 50 },
+      { nombre: "Teclado", precio: 45.0,   cantidad: 30 },
+      { nombre: "Monitor", precio: 150.0,  cantidad: 10 }
+    ];
+
+    const filtrarPorPrecio = (lista, precioMinimo) =>
+      lista.filter(p => p.precio > precioMinimo);
+
+    const aplicarDescuento = (lista, descuento) =>
+      lista.map(p => ({ ...p, precio: p.precio * (1 - descuento / 100) }));
+
+    const calcularValorInventario = lista =>
+      lista.reduce((total, p) => total + p.precio * p.cantidad, 0);
+
+    const procesarProductos = (lista, precioMinimo, descuento) => {
+      const filtrados = filtrarPorPrecio(lista, precioMinimo);
+      const conDescuento = aplicarDescuento(filtrados, descuento);
+      return calcularValorInventario(conDescuento);
+    };
+
+    const agregarPrefijo = (lista, prefijo) =>
+      lista.map(p => ({ ...p, nombre: `${prefijo}${p.nombre}` }));
+
+    const buscarPorNombre = (lista, texto) =>
+      lista.filter(p => p.nombre.toLowerCase().includes(texto.toLowerCase()));
+
+    const $tbody   = document.getElementById("tbody");
+    const $salida  = document.getElementById("salida");
+    const $precioM = document.getElementById("precioMin");
+    const $descto  = document.getElementById("descuento");
+    const $prefijo = document.getElementById("prefijo");
+    const $busq    = document.getElementById("busqueda");
+
+    const formatearMoneda = n => "$" + n.toFixed(2);
+
+    const renderTabla = (lista) => {
+      $tbody.innerHTML = "";
+      lista.forEach(p => {
+        const fila = document.createElement("tr");
+        const subtotal = p.precio * p.cantidad;
+        fila.innerHTML = `
+          <td>${p.nombre}</td>
+          <td>${formatearMoneda(p.precio)}</td>
+          <td>${p.cantidad}</td>
+          <td>${formatearMoneda(subtotal)}</td>
+        `;
+        $tbody.appendChild(fila);
+      });
+    };
+
+    const setSalida = (texto) => { $salida.textContent = texto; };
+
+    renderTabla(productos);
+    setSalida("Productos iniciales cargados.");
+
+    document.getElementById("btnMostrar").addEventListener("click", () => {
+      renderTabla(productos);
+      setSalida("Productos mostrados (lista original).");
+    });
+
+    document.getElementById("btnFiltrar").addEventListener("click", () => {
+      const precioMinimo = parseFloat($precioM.value) || 0;
+      const filtrados = filtrarPorPrecio(productos, precioMinimo);
+      renderTabla(filtrados);
+      setSalida(`Filtrados por precio > ${formatearMoneda(precioMinimo)}.`);
+    });
+
+    document.getElementById("btnDescuento").addEventListener("click", () => {
+      const descuento = parseFloat($descto.value) || 0;
+      const conDescuento = aplicarDescuento(productos, descuento);
+      renderTabla(conDescuento);
+      setSalida(`Aplicado descuento del ${descuento}%.`);
+    });
+
+    document.getElementById("btnTotal").addEventListener("click", () => {
+      const total = calcularValorInventario(productos);
+      setSalida(`Valor total del inventario: ${formatearMoneda(total)}`);
+    });
+
+    document.getElementById("btnProcesar").addEventListener("click", () => {
+      const precioMinimo = parseFloat($precioM.value) || 0;
+      const descuento = parseFloat($descto.value) || 0;
+      const totalProcesado = procesarProductos(productos, precioMinimo, descuento);
+      const usados = aplicarDescuento(filtrarPorPrecio(productos, precioMinimo), descuento);
+      renderTabla(usados);
+      setSalida(
+        `Procesado (filtrar > ${formatearMoneda(precioMinimo)} + ${descuento}% desc.): ` +
+        `${formatearMoneda(totalProcesado)}`
+      );
+    });
+
+    document.getElementById("btnPrefijo").addEventListener("click", () => {
+      const pref = $prefijo.value || "";
+      const conPrefijo = agregarPrefijo(productos, pref);
+      renderTabla(conPrefijo);
+      setSalida(`Nombres con prefijo "${pref}".`);
+    });
+
+    document.getElementById("btnBuscar").addEventListener("click", () => {
+      const texto = $busq.value || "";
+      const resultados = buscarPorNombre(productos, texto);
+      renderTabla(resultados);
+      setSalida(`Resultados de búsqueda por "${texto}".`);
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      renderTabla(productos);
+      setSalida("Tabla restablecida a la lista original (sin cambios).");
+    });
+  </script>
+</body>
+</html>
